@@ -1,10 +1,14 @@
 import * as Location from "expo-location";
+import { MapPin, Search, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from "react";
 import {
     ActivityIndicator,
     Alert,
+    Animated,
     Dimensions,
+    KeyboardAvoidingView,
     Platform,
+    ScrollView,
     StyleSheet,
     Text,
     TextInput,
@@ -13,9 +17,9 @@ import {
 } from "react-native";
 import MapView, { Marker, PROVIDER_GOOGLE } from "react-native-maps";
 import MapViewDirections from 'react-native-maps-directions';
-import { showError } from '../../helper/helperFunction';
+import { showError } from '../helper/helperFunction';
 
-const GOOGLE_MAPS_APIKEY = '';
+const GOOGLE_MAPS_APIKEY = 'AIzaSyATnzAzFuHbRGR0OKye9SaW40q8v5gJQjg';
 
 const { width, height } = Dimensions.get('window');
 const ASPECT_RATIO = width / height;
@@ -42,13 +46,51 @@ export default function MapsPage() {
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
     const [routeData, setRouteData] = useState<RouteData | null>(null);
     const [heading, setHeading] = useState(0);
+    const [isSheetVisible, setIsSheetVisible] = useState(true);
     
     const mapRef = useRef<MapView>(null);
     const markerRef = useRef<any>(null);
+    const sheetAnimation = useRef(new Animated.Value(0)).current;
+    const { width, height } = Dimensions.get('window');
+    const SHEET_HEIGHT = height * 0.4;
 
     useEffect(() => {
         getLiveLocation();
+        // Initialize sheet animation
+        if (isSheetVisible) {
+            showSheet();
+        }
     }, []);
+
+    // Animation functions for bottom sheet
+    const showSheet = () => {
+        setIsSheetVisible(true);
+        Animated.spring(sheetAnimation, {
+            toValue: 1,
+            useNativeDriver: true,
+            tension: 100,
+            friction: 8,
+        }).start();
+    };
+
+    const hideSheet = () => {
+        Animated.spring(sheetAnimation, {
+            toValue: 0,
+            useNativeDriver: true,
+            tension: 100,
+            friction: 8,
+        }).start(() => {
+            setIsSheetVisible(false);
+        });
+    };
+
+    const toggleSheet = () => {
+        if (isSheetVisible) {
+            hideSheet();
+        } else {
+            showSheet();
+        }
+    };
 
     // Live location tracking interval similar to reference code
     useEffect(() => {
@@ -209,7 +251,11 @@ export default function MapsPage() {
     };
 
     return (
-        <View style={styles.container}>
+        <KeyboardAvoidingView 
+            style={styles.container}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+        >
             {/* Distance and time display like reference code */}
             {routeData && routeData.distance !== 0 && routeData.duration !== 0 && (
                 <View style={styles.routeInfoBar}>
@@ -304,46 +350,106 @@ export default function MapsPage() {
                     )}
                 </MapView>
 
-                {/* Center Location Button like reference code */}
+                {/* Center Location Button */}
                 <TouchableOpacity
-                    style={styles.centerButton}
                     onPress={onCenter}
+                    className="absolute right-4 bottom-32 bg-blue-700 text-white rounded-full w-20 aspect-square flex items-center justify-center shadow-xl"
                 >
-                    <Text style={styles.centerButtonText}>📍</Text>
+                    <MapPin color={'white'}/>
                 </TouchableOpacity>
+
+                {/* Toggle Sheet Button */}
+                {!isSheetVisible && (
+                    <TouchableOpacity
+                        onPress={toggleSheet}
+                        className="absolute bottom-4 right-4 bg-blue-700 text-white rounded-full w-20 aspect-square flex items-center justify-center shadow-xl"
+                    >
+                        <Search color={'white'} size={24} />
+                    </TouchableOpacity>
+                )}
             </View>
 
-            {/* Bottom Card UI like reference code */}
-            <View style={styles.bottomCard}>
-                <Text style={styles.cardTitle}>Where are you going..?</Text>
-                <View style={styles.searchInputContainer}>
-                    <TextInput
-                        style={styles.inputStyle}
-                        placeholder="Enter destination location"
-                        value={destinationInput}
-                        onChangeText={setDestinationInput}
-                        onSubmitEditing={handleSearch}
-                    />
-                </View>
-                
-                <View style={styles.routeActions}>
-                    <TouchableOpacity style={styles.searchButton} onPress={handleSearch}>
-                        <Text style={styles.searchButtonText}>Search Location</Text>
-                    </TouchableOpacity>
-                    
-                    {destination && (
-                        <>
-                            <TouchableOpacity style={styles.doneButton} onPress={onDone}>
-                                <Text style={styles.doneButtonText}>Done</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity style={styles.clearButton} onPress={clearRoute}>
-                                <Text style={styles.clearButtonText}>Clear Route</Text>
-                            </TouchableOpacity>
-                        </>
-                    )}
-                </View>
-            </View>
-        </View>
+            {/* Bottom Sheet with Animation */}
+            {isSheetVisible && (
+                <Animated.View 
+                    style={[
+                        styles.bottomSheet,
+                        {
+                            height: SHEET_HEIGHT,
+                            transform: [
+                                {
+                                    translateY: sheetAnimation.interpolate({
+                                        inputRange: [0, 1],
+                                        outputRange: [SHEET_HEIGHT, 0],
+                                    }),
+                                },
+                            ],
+                        },
+                    ]}
+                >
+                    {/* Sheet Header with drag indicator and close button */}
+                    <View style={styles.sheetHeader}>
+                        <TouchableOpacity 
+                            style={styles.dragIndicatorContainer}
+                            onPress={toggleSheet}
+                        >
+                            <View style={styles.dragIndicator} />
+                        </TouchableOpacity>
+                        <TouchableOpacity 
+                            style={styles.closeButton}
+                            onPress={hideSheet}
+                        >
+                            <X color={'#666'} size={20} />
+                        </TouchableOpacity>
+                    </View>
+
+                    {/* Sheet Content */}
+                    <KeyboardAvoidingView 
+                        style={styles.sheetContent}
+                        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+                    >
+                        <ScrollView 
+                            style={styles.scrollContent}
+                            contentContainerStyle={styles.scrollContentContainer}
+                            keyboardShouldPersistTaps="handled"
+                            showsVerticalScrollIndicator={false}
+                        >
+                            <Text style={styles.cardTitle}>Where are you going..?</Text>
+                            <View style={styles.searchInputContainer}>
+                                <TextInput
+                                    style={styles.inputStyle}
+                                    placeholder="Enter destination location"
+                                    value={destinationInput}
+                                    onChangeText={setDestinationInput}
+                                    onSubmitEditing={handleSearch}
+                                    returnKeyType="search"
+                                    blurOnSubmit={false}
+                                />
+                            </View>
+                            
+                            <View style={styles.routeActions}>
+                                <TouchableOpacity onPress={handleSearch} className="flex flex-row w-full items-center justify-center bg-blue-700 p-4 rounded-lg gap-2">
+                                    <Search color={'white'} />
+                                    <Text className="text-white">Search Location</Text>
+                                </TouchableOpacity>
+                                
+                                {destination && (
+                                    <>
+                                        <TouchableOpacity style={styles.doneButton} onPress={onDone}>
+                                            <Text style={styles.doneButtonText}>Done</Text>
+                                        </TouchableOpacity>
+                                        <TouchableOpacity style={styles.clearButton} onPress={clearRoute}>
+                                            <Text style={styles.clearButtonText}>Clear Route</Text>
+                                        </TouchableOpacity>
+                                    </>
+                                )}
+                            </View>
+                        </ScrollView>
+                    </KeyboardAvoidingView>
+                </Animated.View>
+            )}
+        </KeyboardAvoidingView>
     );
 }
 
@@ -420,15 +526,14 @@ const styles = StyleSheet.create({
     },
     centerButton: {
         position: 'absolute',
-        bottom: 0,
-        right: 0,
+        bottom: 140, // Moved higher to avoid keyboard area
+        right: 20,
         backgroundColor: 'white',
         borderRadius: 25,
         width: 50,
         height: 50,
         justifyContent: 'center',
         alignItems: 'center',
-        margin: 20,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.3,
@@ -438,10 +543,74 @@ const styles = StyleSheet.create({
     centerButtonText: {
         fontSize: 20,
     },
+    // Bottom Sheet Styles
+    toggleSheetButton: {
+        position: 'absolute',
+        bottom: 120,
+        left: 20,
+        backgroundColor: '#1e40af',
+        borderRadius: 25,
+        width: 50,
+        height: 50,
+        justifyContent: 'center',
+        alignItems: 'center',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.3,
+        shadowRadius: 3,
+        elevation: 5,
+    },
+    bottomSheet: {
+        position: 'absolute',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        backgroundColor: 'white',
+        borderTopLeftRadius: 24,
+        borderTopRightRadius: 24,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: -2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 8,
+        elevation: 10,
+    },
+    sheetHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingHorizontal: 20,
+        paddingTop: 16,
+        paddingBottom: 8,
+    },
+    dragIndicatorContainer: {
+        flex: 1,
+        alignItems: 'center',
+    },
+    dragIndicator: {
+        width: 40,
+        height: 4,
+        backgroundColor: '#ccc',
+        borderRadius: 2,
+    },
+    closeButton: {
+        padding: 8,
+        borderRadius: 20,
+        backgroundColor: '#f5f5f5',
+    },
+    sheetContent: {
+        flex: 1,
+    },
+    scrollContent: {
+        flex: 1,
+    },
+    scrollContentContainer: {
+        padding: 20,
+        paddingBottom: Platform.OS === 'ios' ? 40 : 20,
+    },
     bottomCard: {
         backgroundColor: 'white',
         width: '100%',
-        padding: 30,
+        maxHeight: '40%',
         borderTopEndRadius: 24,
         borderTopStartRadius: 24,
         shadowColor: '#000',
@@ -449,6 +618,10 @@ const styles = StyleSheet.create({
         shadowOpacity: 0.1,
         shadowRadius: 8,
         elevation: 10,
+    },
+    bottomCardContent: {
+        padding: 30,
+        paddingBottom: Platform.OS === 'ios' ? 50 : 30,
     },
     cardTitle: {
         fontSize: 18,
