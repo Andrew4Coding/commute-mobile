@@ -19,7 +19,7 @@ import MapView, { Marker, PROVIDER_GOOGLE } from "react-native-maps";
 import MapViewDirections from 'react-native-maps-directions';
 import { showError } from '../helper/helperFunction';
 
-const GOOGLE_MAPS_APIKEY = 'AIzaSyATnzAzFuHbRGR0OKye9SaW40q8v5gJQjg';
+const GOOGLE_MAPS_APIKEY = '';
 
 const { width, height } = Dimensions.get('window');
 const ASPECT_RATIO = width / height;
